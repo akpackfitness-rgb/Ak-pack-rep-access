@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
@@ -34,15 +34,18 @@ function getStatusColor(status: string) {
 }
 
 function getStatusLabel(status: string, days: number) {
-  if (status === "expired") return `Expired`;
+  if (status === "expired") return "Expired";
   if (status === "expiring_soon") return `${days}d left`;
-  return `Active`;
+  return "Active";
 }
 
 function formatTime(timestamp: string) {
   try {
-    const date = new Date(timestamp);
-    return date.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    return new Date(timestamp).toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
   } catch {
     return "";
   }
@@ -67,8 +70,17 @@ function LogCard({ item, isNew }: { item: AttendanceLog; isNew: boolean }) {
   useEffect(() => {
     if (isNew) {
       Animated.parallel([
-        Animated.spring(slideAnim, { toValue: 0, tension: 80, friction: 8, useNativeDriver: true }),
-        Animated.timing(opacityAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
+        Animated.spring(slideAnim, {
+          toValue: 0,
+          tension: 80,
+          friction: 8,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacityAnim, {
+          toValue: 1,
+          duration: 300,
+          useNativeDriver: true,
+        }),
       ]).start();
     }
   }, []);
@@ -77,11 +89,25 @@ function LogCard({ item, isNew }: { item: AttendanceLog; isNew: boolean }) {
     <Animated.View
       style={[
         styles.card,
-        { borderLeftColor: statusColor, transform: [{ translateY: slideAnim }], opacity: opacityAnim },
+        {
+          borderLeftColor: statusColor,
+          transform: [{ translateY: slideAnim }],
+          opacity: opacityAnim,
+        },
       ]}
     >
       <View style={styles.cardLeft}>
-        <View style={[styles.typeIcon, { backgroundColor: item.type === "entry" ? Colors.success + "20" : Colors.accent + "20" }]}>
+        <View
+          style={[
+            styles.typeIcon,
+            {
+              backgroundColor:
+                item.type === "entry"
+                  ? Colors.success + "20"
+                  : Colors.accent + "20",
+            },
+          ]}
+        >
           <Feather
             name={item.type === "entry" ? "log-in" : "log-out"}
             size={18}
@@ -89,11 +115,19 @@ function LogCard({ item, isNew }: { item: AttendanceLog; isNew: boolean }) {
           />
         </View>
         <View style={styles.cardInfo}>
-          <Text style={styles.memberName}>{item.memberName}</Text>
+          <Text style={styles.memberName} numberOfLines={1}>
+            {item.memberName}
+          </Text>
           <Text style={styles.memberId}>{item.membershipId}</Text>
           <View style={styles.packageRow}>
-            <MaterialCommunityIcons name="dumbbell" size={12} color={Colors.textSecondary} />
-            <Text style={styles.packageText}>{item.package}</Text>
+            <MaterialCommunityIcons
+              name="dumbbell"
+              size={12}
+              color={Colors.textSecondary}
+            />
+            <Text style={styles.packageText} numberOfLines={1}>
+              {item.package}
+            </Text>
           </View>
         </View>
       </View>
@@ -120,17 +154,16 @@ export default function DashboardScreen() {
   const isWeb = Platform.OS === "web";
   const topPadding = isWeb ? 67 : insets.top;
 
-  const todayEntry = logs.filter((l) => {
-    const today = new Date().toDateString();
-    return new Date(l.timestamp).toDateString() === today && l.type === "entry";
-  }).length;
-  const todayExit = logs.filter((l) => {
-    const today = new Date().toDateString();
-    return new Date(l.timestamp).toDateString() === today && l.type === "exit";
-  }).length;
-  const insideNow = todayEntry - todayExit;
+  const todayStr = new Date().toDateString();
+  const todayEntry = logs.filter(
+    (l) => new Date(l.timestamp).toDateString() === todayStr && l.type === "entry"
+  ).length;
+  const todayExit = logs.filter(
+    (l) => new Date(l.timestamp).toDateString() === todayStr && l.type === "exit"
+  ).length;
+  const insideNow = Math.max(0, todayEntry - todayExit);
 
-  const fetchLogs = async (isRefresh = false) => {
+  const fetchLogs = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
       const res = await fetch(`${BASE_URL}/api/attendance?limit=50`);
@@ -138,23 +171,25 @@ export default function DashboardScreen() {
         const data: AttendanceLog[] = await res.json();
         setLogs((prev) => {
           const prevIds = prevIdsRef.current;
-          const incoming = new Set(data.map((l) => l.id));
-          const newOnes = new Set([...incoming].filter((id) => !prevIds.has(id)));
+          const incomingIds = new Set(data.map((l) => l.id));
+          const newOnes = new Set([...incomingIds].filter((id) => !prevIds.has(id)));
           setNewIds(newOnes);
-          prevIdsRef.current = incoming;
+          prevIdsRef.current = incomingIds;
           return data;
         });
       }
-    } catch {}
+    } catch (e) {
+      console.error("fetchLogs error:", e);
+    }
     setRefreshing(false);
     setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     fetchLogs();
     const interval = setInterval(() => fetchLogs(), 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchLogs]);
 
   return (
     <View style={[styles.container, { paddingTop: topPadding }]}>
@@ -164,7 +199,7 @@ export default function DashboardScreen() {
           <Text style={styles.subtitle}>Refreshes every 5 seconds</Text>
         </View>
         <View style={styles.liveIndicator}>
-          <Animated.View style={styles.liveDot} />
+          <View style={styles.liveDot} />
           <Text style={styles.liveText}>LIVE</Text>
         </View>
       </View>
@@ -181,8 +216,14 @@ export default function DashboardScreen() {
           <Text style={styles.statLabel}>Exits</Text>
         </View>
         <View style={[styles.statCard, styles.statCardHighlight]}>
-          <MaterialCommunityIcons name="account-group" size={20} color={Colors.primary} />
-          <Text style={[styles.statNumber, { color: Colors.primary }]}>{Math.max(0, insideNow)}</Text>
+          <MaterialCommunityIcons
+            name="account-group"
+            size={20}
+            color={Colors.primary}
+          />
+          <Text style={[styles.statNumber, { color: Colors.primary }]}>
+            {insideNow}
+          </Text>
           <Text style={styles.statLabel}>Inside Now</Text>
         </View>
       </View>
@@ -195,7 +236,9 @@ export default function DashboardScreen() {
         <View style={styles.emptyContainer}>
           <Feather name="activity" size={40} color={Colors.textTertiary} />
           <Text style={styles.emptyTitle}>No activity yet</Text>
-          <Text style={styles.emptyText}>Check-ins and check-outs will appear here</Text>
+          <Text style={styles.emptyText}>
+            Check-ins and check-outs will appear here
+          </Text>
         </View>
       ) : (
         <FlatList
@@ -209,6 +252,7 @@ export default function DashboardScreen() {
             { paddingBottom: isWeb ? 34 + 84 : 100 },
           ]}
           showsVerticalScrollIndicator={false}
+          scrollEnabled={logs.length > 0}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -216,7 +260,6 @@ export default function DashboardScreen() {
               tintColor={Colors.primary}
             />
           }
-          scrollEnabled={logs.length > 0}
         />
       )}
     </View>

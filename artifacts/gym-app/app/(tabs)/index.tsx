@@ -611,5 +611,4 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderRadius: 2,
   },
-  accent: Colors.accent,
 });

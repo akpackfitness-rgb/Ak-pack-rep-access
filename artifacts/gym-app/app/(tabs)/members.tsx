@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -44,7 +44,7 @@ function getStatusLabel(status: string, days: number) {
 
 function MemberCard({ item }: { item: Member }) {
   const statusColor = getStatusColor(item.status);
-  const initial = item.name.charAt(0).toUpperCase();
+  const initial = item.name ? item.name.charAt(0).toUpperCase() : "?";
 
   return (
     <View style={[styles.card, { borderLeftColor: statusColor }]}>
@@ -53,7 +53,7 @@ function MemberCard({ item }: { item: Member }) {
       </View>
       <View style={styles.cardBody}>
         <View style={styles.cardTop}>
-          <Text style={styles.memberName}>{item.name}</Text>
+          <Text style={styles.memberName} numberOfLines={1}>{item.name}</Text>
           <View style={[styles.statusPill, { backgroundColor: statusColor + "20" }]}>
             <View style={[styles.statusDot, { backgroundColor: statusColor }]} />
             <Text style={[styles.statusPillText, { color: statusColor }]}>
@@ -65,13 +65,13 @@ function MemberCard({ item }: { item: Member }) {
         <View style={styles.cardMeta}>
           <View style={styles.metaItem}>
             <MaterialCommunityIcons name="dumbbell" size={12} color={Colors.textSecondary} />
-            <Text style={styles.metaText}>{item.package}</Text>
+            <Text style={styles.metaText} numberOfLines={1}>{item.package}</Text>
           </View>
           <View style={styles.metaDot} />
           <View style={styles.metaItem}>
             <Feather name="calendar" size={12} color={Colors.textSecondary} />
             <Text style={styles.metaText}>
-              {new Date(item.expiryDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+              {item.expiryDate ? new Date(item.expiryDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—"}
             </Text>
           </View>
         </View>
@@ -100,7 +100,7 @@ export default function MembersScreen() {
   const isWeb = Platform.OS === "web";
   const topPadding = isWeb ? 67 : insets.top;
 
-  const fetchMembers = async (isRefresh = false) => {
+  const fetchMembers = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     try {
       const res = await fetch(`${BASE_URL}/api/members`);
@@ -108,17 +108,19 @@ export default function MembersScreen() {
         const data: Member[] = await res.json();
         setMembers(data);
       }
-    } catch {}
+    } catch (e) {
+      console.error("fetchMembers error:", e);
+    }
     setRefreshing(false);
     setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchMembers();
   }, []);
 
   useEffect(() => {
-    let result = members;
+    fetchMembers();
+  }, [fetchMembers]);
+
+  useEffect(() => {
+    let result = [...members];
     if (filter !== "all") {
       result = result.filter((m) => m.status === filter);
     }
@@ -126,15 +128,16 @@ export default function MembersScreen() {
       const q = search.toLowerCase();
       result = result.filter(
         (m) =>
-          m.name.toLowerCase().includes(q) ||
-          m.membershipId.toLowerCase().includes(q) ||
-          m.package.toLowerCase().includes(q)
+          (m.name || "").toLowerCase().includes(q) ||
+          (m.membershipId || "").toLowerCase().includes(q) ||
+          (m.package || "").toLowerCase().includes(q)
       );
     }
-    result = [...result].sort((a, b) => {
-      if (a.status === "expired" && b.status !== "expired") return 1;
-      if (b.status === "expired" && a.status !== "expired") return -1;
-      return a.daysUntilExpiry - b.daysUntilExpiry;
+    result.sort((a, b) => {
+      const aExpired = a.status === "expired" ? 1 : 0;
+      const bExpired = b.status === "expired" ? 1 : 0;
+      if (aExpired !== bExpired) return aExpired - bExpired;
+      return (a.daysUntilExpiry || 0) - (b.daysUntilExpiry || 0);
     });
     setFiltered(result);
   }, [members, search, filter]);
@@ -214,7 +217,7 @@ export default function MembersScreen() {
             { paddingBottom: isWeb ? 34 + 84 : 100 },
           ]}
           showsVerticalScrollIndicator={false}
-          scrollEnabled={!!filtered.length}
+          scrollEnabled={filtered.length > 0}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -351,6 +354,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 8,
   },
   memberName: {
     fontSize: 16,
