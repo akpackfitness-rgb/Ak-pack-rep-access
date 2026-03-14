@@ -1,21 +1,31 @@
 const APPS_SCRIPT_URL = process.env.APPS_SCRIPT_URL!;
 
+function parseSheetResponse(text: string): any {
+  let cleaned = text.trim();
+
+  // Strip JSONP wrapper: callback({...}) or callback([...])
+  const jsonpMatch = cleaned.match(/^[a-zA-Z_$][a-zA-Z0-9_$]*\s*\(([\s\S]*)\)\s*;?\s*$/);
+  if (jsonpMatch) {
+    cleaned = jsonpMatch[1].trim();
+  }
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    console.error("sheets parse error, raw response:", text.slice(0, 300));
+    throw new Error("Invalid response from Google Sheets");
+  }
+}
+
 export async function sheetsGet(params: Record<string, string>): Promise<any> {
   const query = new URLSearchParams(params).toString();
   const url = `${APPS_SCRIPT_URL}?${query}`;
   const res = await fetch(url, {
     redirect: "follow",
-    headers: {
-      "Accept": "application/json",
-    },
+    headers: { Accept: "application/json" },
   });
   const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    console.error("sheets GET parse error:", text.slice(0, 200));
-    throw new Error("Invalid response from Google Sheets");
-  }
+  return parseSheetResponse(text);
 }
 
 export async function sheetsPost(params: Record<string, string>, body: object): Promise<any> {
@@ -26,17 +36,12 @@ export async function sheetsPost(params: Record<string, string>, body: object): 
     redirect: "follow",
     headers: {
       "Content-Type": "application/json",
-      "Accept": "application/json",
+      Accept: "application/json",
     },
     body: JSON.stringify(body),
   });
   const text = await res.text();
-  try {
-    return JSON.parse(text);
-  } catch {
-    console.error("sheets POST parse error:", text.slice(0, 200));
-    throw new Error("Invalid response from Google Sheets");
-  }
+  return parseSheetResponse(text);
 }
 
 export function getMemberStatus(expiryDate: string): {
