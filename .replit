@@ -24,3 +24,9 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+GOOGLE_SHEET_ID = "1Vo8k_hEm6OrJt-Bqf1T8vxcMH4_U9DoXkxsJPt9lKsw"
+APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz02njZU6nztUqGbq1mPlGz9LkZyrRAnew6sTsD73hgQ5i2hFFipA5lwPcHEsShbNcN/exec"

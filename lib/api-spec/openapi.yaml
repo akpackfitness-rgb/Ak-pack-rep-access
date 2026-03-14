@@ -1,22 +1,26 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Gym Attendance Manager API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: members
+    description: Member management
+  - name: attendance
+    description: Attendance tracking
+  - name: workout
+    description: AI Workout plans
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +28,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /members/{membershipId}:
+    get:
+      operationId: getMember
+      tags: [members]
+      summary: Get member by membership ID
+      parameters:
+        - name: membershipId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Member found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Member"
+        "404":
+          description: Member not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /members:
+    get:
+      operationId: getAllMembers
+      tags: [members]
+      summary: Get all members
+      responses:
+        "200":
+          description: All members
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Member"
+
+  /attendance:
+    post:
+      operationId: logAttendance
+      tags: [attendance]
+      summary: Log member entry or exit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceLogRequest"
+      responses:
+        "200":
+          description: Logged successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceLog"
+    get:
+      operationId: getAttendanceLogs
+      tags: [attendance]
+      summary: Get all attendance logs
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: number
+      responses:
+        "200":
+          description: Attendance logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AttendanceLog"
+
+  /workout/plan:
+    post:
+      operationId: generateWorkoutPlan
+      tags: [workout]
+      summary: Generate personalized workout plan (streaming)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkoutPlanRequest"
+      responses:
+        "200":
+          description: Streaming workout plan
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +136,119 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Member:
+      type: object
+      properties:
+        membershipId:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        package:
+          type: string
+        startDate:
+          type: string
+        expiryDate:
+          type: string
+        status:
+          type: string
+          enum: [active, expired, expiring_soon]
+        daysUntilExpiry:
+          type: number
+        photoUrl:
+          type: string
+      required:
+        - membershipId
+        - name
+        - package
+        - startDate
+        - expiryDate
+        - status
+        - daysUntilExpiry
+
+    AttendanceLogRequest:
+      type: object
+      properties:
+        membershipId:
+          type: string
+        type:
+          type: string
+          enum: [entry, exit]
+      required:
+        - membershipId
+        - type
+
+    AttendanceLog:
+      type: object
+      properties:
+        id:
+          type: string
+        membershipId:
+          type: string
+        memberName:
+          type: string
+        package:
+          type: string
+        type:
+          type: string
+          enum: [entry, exit]
+        timestamp:
+          type: string
+        status:
+          type: string
+          enum: [active, expired, expiring_soon]
+        daysUntilExpiry:
+          type: number
+      required:
+        - id
+        - membershipId
+        - memberName
+        - package
+        - type
+        - timestamp
+        - status
+        - daysUntilExpiry
+
+    WorkoutPlanRequest:
+      type: object
+      properties:
+        fitnessLevel:
+          type: string
+          enum: [beginner, intermediate, advanced]
+        goals:
+          type: array
+          items:
+            type: string
+        daysPerWeek:
+          type: number
+        equipment:
+          type: string
+        limitations:
+          type: string
+        message:
+          type: string
+        conversationHistory:
+          type: array
+          items:
+            type: object
+            properties:
+              role:
+                type: string
+              content:
+                type: string
+            required:
+              - role
+              - content
+      required:
+        - message
