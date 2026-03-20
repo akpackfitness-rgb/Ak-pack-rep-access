@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Gym Attendance Manager",
-    "slug": "gym-app",
+    "name": "AK PACK ACCESS CONTROL",
+    "slug": "akpackaccesscontrol",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "gym-app",
+    "scheme": "akpackaccesscontrol",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -14,9 +14,12 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.akpackaccesscontrol.app"
     },
-    "android": {},
+    "android": {
+      "package": "com.akpackaccesscontrol.app"
+    },
     "web": {
       "favicon": "./assets/images/icon.png"
     },
