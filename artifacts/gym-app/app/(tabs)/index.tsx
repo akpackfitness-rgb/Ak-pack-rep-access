@@ -1,8 +1,7 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useCallback } from "react";
 import {
   View,
   Text,
-  TextInput,
   StyleSheet,
   Pressable,
   Modal,
@@ -44,6 +43,13 @@ type AttendanceLog = {
   daysUntilExpiry: number;
 };
 
+const KEYS = [
+  "1", "2", "3",
+  "4", "5", "6",
+  "7", "8", "9",
+  "C", "0", "⌫",
+];
+
 export default function CheckInScreen() {
   const insets = useSafeAreaInsets();
   const [membershipId, setMembershipId] = useState("");
@@ -57,10 +63,23 @@ export default function CheckInScreen() {
   const popupOpacity = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.8)).current;
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const inputRef = useRef<TextInput>(null);
 
   const isWeb = Platform.OS === "web";
   const topPadding = isWeb ? 67 : insets.top;
+
+  const handleKey = useCallback((key: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (key === "⌫") {
+      setMembershipId((prev) => prev.slice(0, -1));
+      setError("");
+    } else if (key === "C") {
+      setMembershipId("");
+      setError("");
+    } else {
+      setMembershipId((prev) => (prev.length < 10 ? prev + key : prev));
+      setError("");
+    }
+  }, []);
 
   const closePopup = useCallback(() => {
     if (countdownRef.current) clearInterval(countdownRef.current);
@@ -72,7 +91,6 @@ export default function CheckInScreen() {
       setMember(null);
       setLog(null);
       setMembershipId("");
-      inputRef.current?.focus();
     });
   }, [popupOpacity, scaleAnim]);
 
@@ -103,7 +121,7 @@ export default function CheckInScreen() {
 
   const handleCheckIn = useCallback(async () => {
     if (!membershipId.trim()) {
-      setError("Please enter a Membership ID");
+      setError("Enter a Membership ID");
       return;
     }
     setError("");
@@ -112,18 +130,16 @@ export default function CheckInScreen() {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const memberRes = await fetch(`${BASE_URL}/api/members/${encodeURIComponent(membershipId.trim())}`);
       if (!memberRes.ok) {
-        setError("Member not found. Please check the ID.");
+        setError("Member not found");
         setLoading(false);
         return;
       }
       const memberData: Member = await memberRes.json();
-
       const logRes = await fetch(`${BASE_URL}/api/attendance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ membershipId: membershipId.trim(), type: checkType }),
       });
-
       if (!logRes.ok) {
         setError("Failed to log attendance.");
         setLoading(false);
@@ -133,7 +149,7 @@ export default function CheckInScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       showMemberPopup(memberData, logData);
     } catch {
-      setError("Network error. Please try again.");
+      setError("Network error. Try again.");
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setLoading(false);
@@ -159,12 +175,13 @@ export default function CheckInScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        {/* Header */}
         <View style={styles.header}>
-          <MaterialCommunityIcons name="dumbbell" size={36} color={Colors.primary} />
+          <MaterialCommunityIcons name="dumbbell" size={34} color={Colors.primary} />
           <Text style={styles.title}>Gym Access</Text>
-          <Text style={styles.subtitle}>Scan membership to check in or out</Text>
         </View>
 
+        {/* Entry / Exit toggle */}
         <View style={styles.toggleContainer}>
           <Pressable
             style={[styles.toggleBtn, checkType === "entry" && styles.toggleBtnActive]}
@@ -182,28 +199,44 @@ export default function CheckInScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.inputCard}>
-          <Text style={styles.inputLabel}>MEMBERSHIP ID</Text>
-          <TextInput
-            ref={inputRef}
-            style={styles.input}
-            value={membershipId}
-            onChangeText={(t) => { setMembershipId(t); setError(""); }}
-            placeholder="Enter ID (e.g. GYM001)"
-            placeholderTextColor={Colors.textTertiary}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            onSubmitEditing={handleCheckIn}
-            returnKeyType="go"
-          />
+        {/* ID display */}
+        <View style={styles.idDisplay}>
+          <Text style={styles.idLabel}>MEMBERSHIP ID</Text>
+          <Text style={[styles.idValue, !membershipId && styles.idPlaceholder]}>
+            {membershipId || "_ _ _ _"}
+          </Text>
           {error ? (
             <View style={styles.errorRow}>
-              <Feather name="alert-circle" size={14} color={Colors.danger} />
+              <Feather name="alert-circle" size={13} color={Colors.danger} />
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
         </View>
 
+        {/* Numeric keypad */}
+        <View style={styles.keypad}>
+          {KEYS.map((key) => {
+            const isAction = key === "C" || key === "⌫";
+            const isSubmit = false;
+            return (
+              <Pressable
+                key={key}
+                style={({ pressed }) => [
+                  styles.key,
+                  isAction && styles.keyAction,
+                  pressed && styles.keyPressed,
+                ]}
+                onPress={() => handleKey(key)}
+              >
+                <Text style={[styles.keyText, isAction && styles.keyActionText]}>
+                  {key}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* Submit button */}
         <Pressable
           style={({ pressed }) => [
             styles.checkBtn,
@@ -228,15 +261,9 @@ export default function CheckInScreen() {
             </>
           )}
         </Pressable>
-
-        <View style={styles.hintCard}>
-          <Feather name="info" size={16} color={Colors.textSecondary} />
-          <Text style={styles.hintText}>
-            Enter the member's unique Membership ID to log their entry or exit. Member details will appear for 5 seconds.
-          </Text>
-        </View>
       </ScrollView>
 
+      {/* Member popup */}
       <Modal transparent visible={showPopup} animationType="none" onRequestClose={closePopup}>
         <View style={styles.modalOverlay}>
           <Animated.View
@@ -267,15 +294,15 @@ export default function CheckInScreen() {
                 </View>
 
                 <View style={styles.avatarContainer}>
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>
+                  <View style={[styles.avatar, { borderColor: getStatusColor(member.status) }]}>
+                    <Text style={[styles.avatarText, { color: getStatusColor(member.status) }]}>
                       {member.name.charAt(0).toUpperCase()}
                     </Text>
                   </View>
                 </View>
 
                 <Text style={styles.popupName}>{member.name}</Text>
-                <Text style={styles.popupId}>{member.membershipId}</Text>
+                <Text style={styles.popupId}>ID: {member.membershipId}</Text>
 
                 <View style={[styles.statusBadge, { backgroundColor: getStatusColor(member.status) + "20" }]}>
                   <View style={[styles.statusDot, { backgroundColor: getStatusColor(member.status) }]} />
@@ -292,13 +319,7 @@ export default function CheckInScreen() {
                   <View style={styles.detailDivider} />
                   <View style={styles.detailItem}>
                     <Text style={styles.detailLabel}>Expires</Text>
-                    <Text style={styles.detailValue}>
-                      {new Date(member.expiryDate).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </Text>
+                    <Text style={styles.detailValue}>{member.expiryDate}</Text>
                   </View>
                   {member.phone ? (
                     <>
@@ -312,7 +333,7 @@ export default function CheckInScreen() {
                 </View>
 
                 <View style={styles.countdownBar}>
-                  <Text style={styles.countdownText}>Auto-closing in {countdown}s</Text>
+                  <Text style={styles.countdownText}>Closing in {countdown}s</Text>
                   <View style={styles.countdownTrack}>
                     <View style={[styles.countdownFill, { width: `${(countdown / 5) * 100}%` }]} />
                   </View>
@@ -327,32 +348,23 @@ export default function CheckInScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
+  container: { flex: 1, backgroundColor: Colors.background },
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingBottom: Platform.OS === "web" ? 34 + 84 : 100,
   },
   header: {
     alignItems: "center",
-    paddingTop: 32,
-    paddingBottom: 32,
+    paddingTop: 24,
+    paddingBottom: 20,
     gap: 8,
   },
   title: {
-    fontSize: 32,
+    fontSize: 26,
     fontWeight: "700",
     color: Colors.textPrimary,
     fontFamily: "Inter_700Bold",
     letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: Colors.textSecondary,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
   },
   toggleContainer: {
     flexDirection: "row",
@@ -369,53 +381,86 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderRadius: 10,
   },
-  toggleBtnActive: {
-    backgroundColor: Colors.primary,
-  },
+  toggleBtnActive: { backgroundColor: Colors.primary },
   toggleText: {
     fontSize: 15,
     fontFamily: "Inter_600SemiBold",
     color: Colors.textSecondary,
   },
-  toggleTextActive: {
-    color: "#fff",
-  },
-  inputCard: {
+  toggleTextActive: { color: "#fff" },
+  idDisplay: {
     backgroundColor: Colors.surface,
     borderRadius: 16,
     padding: 20,
     marginBottom: 16,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
-    gap: 12,
+    alignItems: "center",
+    gap: 8,
   },
-  inputLabel: {
+  idLabel: {
     fontSize: 11,
     fontFamily: "Inter_600SemiBold",
     color: Colors.textSecondary,
-    letterSpacing: 1,
+    letterSpacing: 1.5,
   },
-  input: {
-    fontSize: 24,
-    fontFamily: "Inter_600SemiBold",
+  idValue: {
+    fontSize: 36,
+    fontFamily: "Inter_700Bold",
     color: Colors.textPrimary,
-    letterSpacing: 2,
-    paddingVertical: 8,
-    borderBottomWidth: 2,
-    borderBottomColor: Colors.primary,
+    letterSpacing: 8,
+    minHeight: 48,
+  },
+  idPlaceholder: {
+    color: Colors.textTertiary,
+    letterSpacing: 6,
   },
   errorRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
+    marginTop: 2,
   },
   errorText: {
     fontSize: 13,
     color: Colors.danger,
     fontFamily: "Inter_400Regular",
+  },
+  keypad: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginBottom: 16,
+    justifyContent: "center",
+  },
+  key: {
+    width: "30%",
+    aspectRatio: 1.8,
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Colors.surfaceBorder,
+  },
+  keyAction: {
+    backgroundColor: Colors.surfaceElevated,
+  },
+  keyPressed: {
+    opacity: 0.6,
+    transform: [{ scale: 0.95 }],
+  },
+  keyText: {
+    fontSize: 22,
+    fontFamily: "Inter_600SemiBold",
+    color: Colors.textPrimary,
+  },
+  keyActionText: {
+    fontSize: 16,
+    color: Colors.textSecondary,
   },
   checkBtn: {
     backgroundColor: Colors.primary,
@@ -425,41 +470,18 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
     gap: 10,
-    marginBottom: 20,
     shadowColor: Colors.primary,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.4,
     shadowRadius: 16,
     elevation: 8,
   },
-  checkBtnPressed: {
-    opacity: 0.85,
-    transform: [{ scale: 0.98 }],
-  },
-  checkBtnDisabled: {
-    opacity: 0.6,
-  },
+  checkBtnPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
+  checkBtnDisabled: { opacity: 0.6 },
   checkBtnText: {
     fontSize: 18,
     fontFamily: "Inter_700Bold",
     color: "#fff",
-  },
-  hintCard: {
-    flexDirection: "row",
-    backgroundColor: Colors.surface,
-    borderRadius: 12,
-    padding: 16,
-    gap: 12,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-    alignItems: "flex-start",
-  },
-  hintText: {
-    flex: 1,
-    fontSize: 13,
-    color: Colors.textSecondary,
-    fontFamily: "Inter_400Regular",
-    lineHeight: 20,
   },
   modalOverlay: {
     flex: 1,
@@ -505,15 +527,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarContainer: {
-    alignItems: "center",
-    marginBottom: 16,
-  },
+  avatarContainer: { alignItems: "center", marginBottom: 16 },
   avatar: {
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: Colors.primary + "30",
+    backgroundColor: Colors.primary + "20",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
@@ -532,11 +551,11 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   popupId: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_500Medium",
     color: Colors.textSecondary,
     textAlign: "center",
-    marginBottom: 16,
+    marginBottom: 14,
     letterSpacing: 1,
   },
   statusBadge: {
@@ -546,34 +565,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
-    marginBottom: 20,
+    marginBottom: 18,
     alignSelf: "center",
   },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusText: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-  },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  statusText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   detailsGrid: {
     backgroundColor: Colors.surface,
     borderRadius: 14,
     padding: 16,
     flexDirection: "row",
     flexWrap: "wrap",
-    marginBottom: 20,
+    marginBottom: 18,
     gap: 8,
     borderWidth: 1,
     borderColor: Colors.surfaceBorder,
   },
-  detailItem: {
-    flex: 1,
-    minWidth: 100,
-    gap: 4,
-  },
+  detailItem: { flex: 1, minWidth: 90, gap: 4 },
   detailDivider: {
     width: 1,
     backgroundColor: Colors.surfaceBorder,
@@ -587,13 +595,11 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
   detailValue: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: "Inter_600SemiBold",
     color: Colors.textPrimary,
   },
-  countdownBar: {
-    gap: 8,
-  },
+  countdownBar: { gap: 8 },
   countdownText: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",
