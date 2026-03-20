@@ -6,9 +6,9 @@ const router: IRouter = Router();
 router.get("/members/:membershipId", async (req, res) => {
   try {
     const { membershipId } = req.params;
-    const data = await sheetsGet({ action: "getMember", membershipId });
+    const data = await sheetsGet({ action: "getMemberById", membershipId });
 
-    if (!data || data.error || (typeof data === "object" && !data.membershipId && !data.MembershipID && !data["Membership ID"] && !data.Name && !data.name)) {
+    if (!data || data.error || !data["Client Name"]) {
       res.status(404).json({ error: "Member not found" });
       return;
     }
@@ -22,7 +22,7 @@ router.get("/members/:membershipId", async (req, res) => {
 
 router.get("/members", async (_req, res) => {
   try {
-    const data = await sheetsGet({ action: "getAllMembers" });
+    const data = await sheetsGet({ action: "getMembers" });
 
     if (!Array.isArray(data)) {
       res.json([]);

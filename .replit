@@ -29,4 +29,4 @@ timeoutMs = 20000
 
 [userenv.shared]
 GOOGLE_SHEET_ID = "1Vo8k_hEm6OrJt-Bqf1T8vxcMH4_U9DoXkxsJPt9lKsw"
-APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbz02njZU6nztUqGbq1mPlGz9LkZyrRAnew6sTsD73hgQ5i2hFFipA5lwPcHEsShbNcN/exec"
+APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzYj1ZiuGuXG6d4ZSJGYxFlXGfHfNPoTViNT6QkNMMK4PvyhAKdSk4SUQDmqTZZmxr9Rg/exec"
