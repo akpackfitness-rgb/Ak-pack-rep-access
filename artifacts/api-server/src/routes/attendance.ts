@@ -8,6 +8,7 @@ import {
   getTodayExitForMember,
   getAvailableDates,
 } from "../lib/db.js";
+import { parseLimit } from "./attendanceLimit.js";
 
 const router: IRouter = Router();
 
@@ -90,7 +91,7 @@ router.post("/attendance", async (req, res) => {
 router.get("/attendance", async (req, res) => {
   try {
     const dateKey = typeof req.query.date === "string" ? req.query.date : todayKey();
-    const limit = req.query.limit ? parseInt(String(req.query.limit)) : 100;
+    const limit = parseLimit(req.query.limit);
 
     const rows = await getAttendanceByDate(dateKey, limit);
 
